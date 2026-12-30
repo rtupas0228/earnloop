@@ -1,0 +1,11 @@
+# EarnLoop V2 — test deployment
+Requires Node.js, Cloudflare account and Wrangler. No payment collection. Do not use commercially until security review, email verification, rate limits, recovery, refund handling and payment integration are implemented.
+1. Keep private-products OUT of public assets and public GitHub repositories. Upload only public/, worker.js, schema.sql and wrangler.toml to a private repository if desired.
+2. Run `npx wrangler login`, `npx wrangler d1 create earnloop`. Replace REPLACE_WITH_D1_ID in wrangler.toml with returned ID.
+3. Run `npx wrangler d1 execute earnloop --remote --file=schema.sql` and `npx wrangler r2 bucket create earnloop-private`.
+4. Upload each workbook in private-products to the private R2 bucket using Cloudflare dashboard, preserving filenames exactly. Do not enable public access.
+5. Set `npx wrangler secret put ADMIN_EMAIL` and `npx wrangler secret put ADMIN_SETUP_KEY` (long random secret). Register owner using that email and setup key after deployment.
+6. Run `npx wrangler deploy`. Open returned HTTPS URL. Register a separate test customer, request a test purchase, approve in owner account, and download from customer library. Test unauthorized download and referral flow. All amounts are simulated. Only Sage theme is supplied; design previews and additional variations are not implemented.
+
+## V3 prototype additions
+Apply schema.sql again to add workspaces. Use a fresh test database if possible: existing V2 orders retain old prices and product IDs. V3 adds eight category-specific entry trackers sharing one workspace engine, six themes, monthly filtering, account-backed data, calendar .ics exports, all-access purchase, and a basic PWA manifest. Calendar alerts depend on the importing calendar; no automatic sync, background push, offline data access, withdrawal processing or real payment verification. Test commissions only (20% direct). The original Excel companions remain unchanged. Before commercial use, implement production authentication, rate limiting, refunds, payment verification, payout controls, data privacy and backup policies. PWA installation varies by browser; SVG icon may not satisfy all install criteria. Not deployed or end-to-end tested.
