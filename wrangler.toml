@@ -9,6 +9,3 @@ run_worker_first = true
 binding = "DB"
 database_name = "earnloop"
 database_id = "REPLACE_WITH_D1_ID"
-[[r2_buckets]]
-binding = "PRODUCTS"
-bucket_name = "earnloop-private"
