@@ -2,17 +2,26 @@ import workbooks from './workbooks.js';
 const products=[['My Money Diary', 599],['Career Journey', 699],['Business Studio', 999],['My Life Organizer', 799],['Freelancer Workspace', 999],['Content Studio', 799],['Wellness Diary', 599],['Operations Hub', 1499]];
 products.push(['All-Access Collection',3499,null]);
 products.push(['My Private Diary',699]);
+const apps=[0,1,2,3,4,5,6,7,9];
+const basicId=i=>10+apps.indexOf(i);
+for(let i of apps)products.push([products[i][0]+' — Basic',300]);
+const excelPrices=[300,350,450,350,400,400,300,500];
+const excelId=i=>19+i;
+const baseId=i=>i>=19?i-19:i>=10?apps[i-10]:i;
+for(let i=0;i<8;i++)products.push([products[i][0]+' — Basic Excel',excelPrices[i]]);
+const isLegacyBasic=i=>i>=10&&i<19;
+const tierFor=async(db,user,i)=>{let rows=(await db.prepare("SELECT product FROM orders WHERE user_id=? AND product IN (?,8,?) AND status='approved'").bind(user.id,i,basicId(i)).all()).results;return rows.some(o=>o.product===i||o.product===8)?'premium':rows.length?'basic':null};
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)));const enc=new TextEncoder();
 async function hash(p,s){let k=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(s),iterations:100000,hash:'SHA-256'},k,256))}
 const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'Cache-Control':'no-store',...headers}});
-export default {async fetch(r,e){try{let u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return e.ASSETS.fetch(r);if(r.method==='POST'&&r.headers.get('Origin')!==u.origin)return json({error:'Invalid origin'},403);if(r.method==='POST'&&Number(r.headers.get('Content-Length')||0)>500000)return json({error:'Request too large'},413);let b=r.method==='POST'?await r.json():{},db=e.DB;let token=(r.headers.get('Cookie')||'').match(/(?:^|; )session=([a-f0-9]+)/)?.[1];let user=token?await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id WHERE token=? AND expires>?').bind(token,Date.now()).first():null;let admin=user&&e.ADMIN_EMAIL&&user.email===e.ADMIN_EMAIL.toLowerCase();
-if(p==='/api/products')return json(products.map(([name,price],id)=>({name,price,id})));
-if(p==='/api/register'&&r.method==='POST'){let email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||pw.length<12||pw.length>128)return json({error:'Valid email and 12–128 character password required'},400);if(email===String(e.ADMIN_EMAIL||'').toLowerCase()&&(!e.ADMIN_SETUP_KEY||b.setup!==e.ADMIN_SETUP_KEY))return json({error:'Owner setup key required'},403);let duplicate=await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first();if(duplicate)return json({error:'Email already registered. Please sign in.'},409);let ref=b.ref?await db.prepare('SELECT id FROM users WHERE code=?').bind(String(b.ref).toUpperCase()).first():null;if(b.ref&&!ref)return json({error:'Unknown referral'},400);let id=crypto.randomUUID(),salt=random();await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(id,email,await hash(pw,salt),salt,'EARN-'+random().slice(0,16).toUpperCase(),ref?.id||null).run();return json({ok:true});}
+export default {async fetch(r,e){try{let u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return e.ASSETS.fetch(r);if(r.method==='POST'&&r.headers.get('Origin')!==u.origin)return json({error:'Invalid origin'},403);if(r.method==='POST'&&Number(r.headers.get('Content-Length')||0)>500000)return json({error:'Request too large'},413);let b=r.method==='POST'?await r.json():{},db=e.DB;let token=(r.headers.get('Cookie')||'').match(/(?:^|; )session=([a-f0-9]+)/)?.[1];let user=token?await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id WHERE token=? AND expires>?').bind(token,Date.now()).first():null;let adminEmail=String(e.ADMIN_EMAIL||'').trim().toLowerCase();let admin=!!(user&&adminEmail&&user.email===adminEmail);
+if(p==='/api/products')return json(products.map(([name,price],id)=>({name,price,id,app:baseId(id),tier:id===8?'bundle':id>=19?'excel':id>=10?'legacy-basic':'premium'})).filter(p=>p.tier!=='legacy-basic'));
+if(p==='/api/register'&&r.method==='POST'){let email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||pw.length<12||pw.length>128)return json({error:'Valid email and 12–128 character password required'},400);if(email===adminEmail&&(!e.ADMIN_SETUP_KEY||b.setup!==e.ADMIN_SETUP_KEY))return json({error:'Owner setup key required'},403);let duplicate=await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first();if(duplicate)return json({error:'Email already registered. Please sign in.'},409);let ref=b.ref?await db.prepare('SELECT id FROM users WHERE code=?').bind(String(b.ref).toUpperCase()).first():null;if(b.ref&&!ref)return json({error:'Unknown referral'},400);let id=crypto.randomUUID(),salt=random();await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(id,email,await hash(pw,salt),salt,'EARN-'+random().slice(0,16).toUpperCase(),ref?.id||null).run();return json({ok:true});}
 if(p==='/api/login'&&r.method==='POST'){let a=await db.prepare('SELECT * FROM users WHERE email=?').bind(String(b.email||'').toLowerCase()).first();if(!a||await hash(String(b.password||''),a.salt)!==a.password)return json({error:'Invalid credentials'},401);let t=random();await db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(t,a.id,Date.now()+86400000).run();return json({ok:true},200,{'Set-Cookie':`session=${t}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`});}
 if(p==='/api/assistant/status'&&r.method==='GET'){
  let i=Number(u.searchParams.get('product')),demo=u.searchParams.get('demo')==='1';
  if(!user||!e.AI||e.AI_ENABLED!=='true'||!Number.isInteger(i)||i<0||i>7)return json({enabled:false});
- let access=demo?admin:await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();
+ let access=demo?admin:await tierFor(db,user,i);
  return json({enabled:!!access});
 }
 if(!user)return json({error:'Sign in required'},401);
@@ -20,7 +29,7 @@ if(p==='/api/assistant'&&r.method==='POST'){
  if(!e.AI||e.AI_ENABLED!=='true')return json({error:'Live AI is not enabled by the owner'},503);
  let i=Number(b.product),question=String(b.question||'').trim();
  if(!Number.isInteger(i)||i<0||i>7||!question||question.length>500||b.consent!==true)return json({error:'Invalid question or missing data-sharing consent'},400);
- let access=b.demo===true?admin:await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();
+ let access=b.demo===true?admin:await tierFor(db,user,i);
  if(!access)return json({error:'Owner demo or approved purchase required'},403);
  let categories=[['Income','Expense','Savings','Bill'],['Application','Interview','Follow-up','Learning'],['Sale','Expense','Inventory','Task'],['Personal','Study','Home','Goal'],['Client','Invoice','Project','Deadline'],['Idea','Draft','Scheduled post','Published'],['Workout','Meal','Sleep','Habit'],['Task','Meeting','KPI','Follow-up']][i];
  let number=x=>typeof x==='number'&&Number.isFinite(x)?Math.max(0,Math.min(x,1000000000)):0;
@@ -50,11 +59,11 @@ if(p==='/api/me'){
 }
 if(p==='/api/order'&&r.method==='POST'){
  let i=Number(b.product),method=String(b.method||''),reference=String(b.reference||'').trim().toUpperCase(),proof=String(b.proof||'');
- if(!Number.isInteger(i)||!products[i]||!methods.includes(method)||!/^DEMO-[A-Z0-9-]{4,50}$/.test(reference))return json({error:'Choose a payment method and a unique synthetic reference starting DEMO-'},400);
+ if(!Number.isInteger(i)||!products[i]||isLegacyBasic(i)||!methods.includes(method)||!/^DEMO-[A-Z0-9-]{4,50}$/.test(reference))return json({error:'Choose a payment method and a unique synthetic reference starting DEMO-'},400);
  if(proof&&(proof.length>350000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof)))return json({error:'Optional sample PNG/JPEG/WebP proof must be under 250 KB'},400);
- let id=crypto.randomUUID(),amount=products[i][1]*100;
+ let id=crypto.randomUUID(),amount=products[i][1]*100,blockedPremium=i>=19?baseId(i):i,blockedLegacy=i>=19?basicId(baseId(i)):i;
  let result=await db.batch([
- db.prepare("INSERT INTO orders(id,user_id,product,amount,referrer,commission) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM orders WHERE user_id=? AND status IN ('pending','approved') AND (product=? OR product=8))").bind(id,user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0,user.id,i),
+ db.prepare("INSERT INTO orders(id,user_id,product,amount,referrer,commission) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM orders WHERE user_id=? AND status IN ('pending','approved') AND (product IN (?,8,?,?)))").bind(id,user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0,user.id,i,blockedPremium,blockedLegacy),
  db.prepare('INSERT INTO manual_payments(order_id,method,reference,proof,created) SELECT id,?,?,?,? FROM orders WHERE id=?').bind(method,reference,proof,Date.now(),id)]);
  if(!changes(result[0]))return json({error:'Already purchased or requested'},409);
  return json({ok:true,id});
@@ -62,7 +71,7 @@ if(p==='/api/order'&&r.method==='POST'){
 if(p==='/api/download'&&r.method==='GET'){
  let i=Number(u.searchParams.get('id'));
  if(!Number.isInteger(i)||i<0||i>=workbooks.length)return json({error:'Invalid workbook'},400);
- let access=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();
+ let access=await tierFor(db,user,i)||await db.prepare("SELECT id FROM orders WHERE user_id=? AND product=? AND status='approved'").bind(user.id,excelId(i)).first();
  if(!access)return json({error:'Purchase approval required'},403);
  let f=workbooks[i],bytes=Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0));
  return new Response(bytes,{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+f.name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -100,5 +109,7 @@ if(p==='/api/payout'&&admin&&r.method==='POST'){
  }else return json({error:'Invalid action'},400);
  return changes(result)?json({ok:true}):json({error:'Invalid transition or insufficient balance after refund'},409);
 }
-if(p==='/api/workspace'){let i=Number(r.method==='POST'?b.product:u.searchParams.get('id'));if(!Number.isInteger(i)||i<0||(i>7&&i!==9))return json({error:'Invalid app'},400);let access=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();if(!access)return json({error:'Purchase approval required'},403);if(r.method==='POST'){if(i===9){const v=b.data;if(!v||v.vault!==1||Object.keys(v).sort().join(',')!=='ciphertext,iv,salt,vault'||typeof v.salt!=='string'||typeof v.iv!=='string'||typeof v.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24}$/.test(v.salt))||!(/^[A-Za-z0-9+/=]{16}$/.test(v.iv))||!(/^[A-Za-z0-9+/=]{24,100000}$/.test(v.ciphertext)))return json({error:'Journal requires an encrypted vault envelope'},400);}let data=JSON.stringify(b.data);if(!data||data.length>100000)return json({error:'Workspace too large'},400);await db.prepare('INSERT INTO workspaces VALUES(?,?,?) ON CONFLICT(user_id,product) DO UPDATE SET data=excluded.data').bind(user.id,i,data).run();return json({ok:true});}let row=await db.prepare('SELECT data FROM workspaces WHERE user_id=? AND product=?').bind(user.id,i).first();return json(row?JSON.parse(row.data):null);}
+if(p==='/api/workspace'){let i=Number(r.method==='POST'?b.product:u.searchParams.get('id'));if(!Number.isInteger(i)||i<0||(i>7&&i!==9))return json({error:'Invalid app'},400);let access=await tierFor(db,user,i);if(!access)return json({error:'Purchase approval required'},403);if(r.method==='POST'){if(i===9){const v=b.data;if(!v||v.vault!==1||Object.keys(v).sort().join(',')!=='ciphertext,iv,salt,vault'||typeof v.salt!=='string'||typeof v.iv!=='string'||typeof v.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24}$/.test(v.salt))||!(/^[A-Za-z0-9+/=]{16}$/.test(v.iv))||!(/^[A-Za-z0-9+/=]{24,100000}$/.test(v.ciphertext)))return json({error:'Journal requires an encrypted vault envelope'},400);}if(i!==9&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)))return json({error:'Invalid workspace data'},400);
+if(i!==9&&access==='basic'){b.data.style='plain';delete b.data.theme;}
+let data=JSON.stringify(b.data);if(!data||data.length>100000)return json({error:'Workspace too large'},400);await db.prepare('INSERT INTO workspaces VALUES(?,?,?) ON CONFLICT(user_id,product) DO UPDATE SET data=excluded.data').bind(user.id,i,data).run();return json({ok:true},200,{"X-EarnLoop-Tier":access});}let row=await db.prepare('SELECT data FROM workspaces WHERE user_id=? AND product=?').bind(user.id,i).first();let data=row?JSON.parse(row.data):null;if(i!==9&&access==='basic'&&data){data.style='plain';delete data.theme;}return json(data,200,{"X-EarnLoop-Tier":access});}
 return json({error:'Not found'},404);}catch(err){console.error('EarnLoop request failed',String(err));let message=String(err);if(/no such table/i.test(message))return json({error:'Database tables missing. Owner must run schema.sql in D1.'},503);if(/unique constraint/i.test(message))return json({error:'Account or record already exists. Try signing in.'},409);return json({error:'Server setup error. Owner should check Worker logs and D1 binding.'},500)}}};

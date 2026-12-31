@@ -60,3 +60,41 @@ let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,Buffer.from(env9.c
 let bundle=await call('order',{product:8,method:'Maya',reference:'DEMO-BUNDLE1'},a);assert.equal(bundle.status,200);assert.equal((await call('approve',{id:bundle.data.id,verified:true},owner)).status,200);assert.equal((await call('workspace?id=9',undefined,a)).status,200);
 console.log('PASS: Diary entitlement, server rejects plaintext, encrypted payload round trip, unauthorized access denied, diary AI disabled, legacy bundle ID preserved');
 console.log('PASS: signup, authorization, duplicate reference rollback, manual approval, direct-only commission, protected workbook, withdrawal reserve, payout state transitions and refund reversal');
+
+// Excel-only Basic: new purchase does not unlock app or AI.
+let catalog=(await call('products')).data,excel=catalog.filter(p=>p.tier==='excel');
+assert.equal(excel.length,8);
+assert.deepEqual(excel.map(p=>p.price),[300,350,450,350,400,400,300,500]);
+assert(!catalog.some(p=>p.id>=10&&p.id<19));
+let basicCustomer=await account('basic@example.test',aCode);
+let basic=await call('order',{product:19,price:1,amount:1,method:'GCash',reference:'DEMO-EXCEL01'},basicCustomer);
+assert.equal(basic.status,200);
+assert.equal((await call('download?id=0',undefined,basicCustomer)).status,403);
+assert.equal((await call('me',undefined,basicCustomer)).data.orders[0].amount,30000);
+assert.equal((await call('approve',{id:basic.data.id,verified:true},owner)).status,200);
+assert.equal((await call('me',undefined,a)).data.available,6000);
+assert.equal((await call('download?id=0',undefined,basicCustomer)).status,200);
+assert.equal((await call('download?id=1',undefined,basicCustomer)).status,403);
+assert.equal((await call('workspace?id=0',undefined,basicCustomer)).status,403);
+assert.equal((await call('workspace',{product:0,data:{entries:[]}},basicCustomer)).status,403);
+assert.equal((await call('assistant/status?product=0',undefined,basicCustomer)).data.enabled,false);
+assert.equal((await call('assistant',{...ask},basicCustomer)).status,403);
+assert.equal((await call('order',{product:10,method:'GCash',reference:'DEMO-OLD01'},basicCustomer)).status,400);
+let premium=await call('order',{product:0,method:'GCash',reference:'DEMO-PREMIUM01'},basicCustomer);
+assert.equal(premium.status,200);
+assert.equal((await call('approve',{id:premium.data.id,verified:true},owner)).status,200);
+assert.equal((await worker.fetch(new Request(root+'/api/workspace?id=0',{headers:{Cookie:basicCustomer}}),env)).headers.get('X-EarnLoop-Tier'),'premium');
+assert.equal((await call('refund',{id:premium.data.id},owner)).status,200);
+assert.equal((await call('workspace?id=0',undefined,basicCustomer)).status,403);
+assert.equal((await call('download?id=0',undefined,basicCustomer)).status,200);
+assert.equal((await call('refund',{id:basic.data.id},owner)).status,200);
+assert.equal((await call('download?id=0',undefined,basicCustomer)).status,403);
+// Preserve any existing V10 approved Basic app entitlement; discontinue new sales of old SKUs.
+let legacy=await account('legacy@example.test'),legacyUser=sql.prepare("SELECT id FROM users WHERE email=?").get('legacy@example.test').id;
+sql.prepare("INSERT INTO orders(id,user_id,product,amount,status,commission) VALUES(?,?,?,?,?,?)").run('legacy-order',legacyUser,10,30000,'approved',0);
+assert.equal((await worker.fetch(new Request(root+'/api/workspace?id=0',{headers:{Cookie:legacy}}),env)).headers.get('X-EarnLoop-Tier'),'basic');
+assert.equal((await call('download?id=0',undefined,legacy)).status,200);
+env.ADMIN_EMAIL=' OWNER@EXAMPLE.TEST ';
+assert.equal((await call('me',undefined,owner)).data.admin,true);
+assert.equal((await call('me',undefined,basicCustomer)).data.admin,false);
+console.log('PASS: Excel-only price and protected downloads, no app/AI, refunds, legacy access preserved, normalized ADMIN_EMAIL');
