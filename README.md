@@ -1,4 +1,4 @@
-# EarnLoop V13 — Personalized Emoji Icons (test edition)
+# EarnLoop V14 — Payment Settings and Withdrawal Details (test edition)
 
 A Cloudflare Worker + D1 upgrade for the existing EarnLoop project. This is a **test-only** package, not a live payment service. No real payment or transfer is connected. Use synthetic test references beginning DEMO- and synthetic proof/payout details. Do not collect actual customer money or private information until registration, merchant permissions, security/privacy review and live workflow verification are complete.
 
@@ -10,6 +10,13 @@ A Cloudflare Worker + D1 upgrade for the existing EarnLoop project. This is a **
 4. Commit the files to GitHub and deploy the existing Worker again. Do not make a second D1 database unnecessarily.
 5. Reload the website. Preview each product; switch themes and try adding sample entries. The preview does not persist edits.
 6. Sign in with the existing owner email and account password; check Owner Dashboard. Register a separate test customer and affiliate. Make and approve a synthetic order, open its workspace, save an entry and reopen. Download the Excel companion for the original products. Test refunds and direct commission with test data only.
+
+## V14 owner receiving accounts and payout details (test only)
+Before deploying, run the complete updated schema.sql in your existing D1 test database. It adds payment_settings and withdrawal_details without modifying existing rows. Backup first. Keep the configured wrangler.toml, D1 ID, ADMIN_EMAIL, and keep_vars=true.
+
+Owner Dashboard → Payment Settings: choose GCash, Maya, QR Ph, bank transfer or PayPal, input a fictional DEMO- account holder and DEMO- wallet identifier and/or a sample QR image. Built-in QR contains only EARNLOOP-DEMO-NO-PAYMENT, not a payment instruction. Confirm synthetic details and save. Checkout shows selected method's configured sample account. No real phone numbers, QR codes, receipts or money should be provided. Old test checkout still works if no settings are configured.
+
+Withdrawals: a test affiliate earning at least ₱100 submits amount, method, DEMO- holder, DEMO- account identifier and/or sample QR, confirms synthetic details. The withdrawal captures a snapshot. Owner can inspect holder, identifier, and sample QR, mark processing and then mark test paid with a unique DEMO- reference; customer can see status and reference. Only owner and requesting account can fetch the withdrawal QR. No payment service or actual wallet transfer runs. The owner would perform a real manual transfer externally only after a separate production-ready launch, permissions, registration and security review. No actual payment account is stored or verified. Real QR images cannot be automatically identified; do not upload any. Existing withdrawal rows remain visible as legacy simulated requests.
 
 ## Owner access
 Cloudflare → Workers & Pages → earnloop → Settings → Variables and Secrets.

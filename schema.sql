@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS ai_requests(
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ai_requests_day_user ON ai_requests(day,user_id);
+
+-- V14 test-only receiving accounts and withdrawal snapshots. Existing rows retained.
+CREATE TABLE IF NOT EXISTS payment_settings(
+ method TEXT PRIMARY KEY, holder TEXT NOT NULL, destination TEXT NOT NULL,
+ qr TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS withdrawal_details(
+ withdrawal_id TEXT PRIMARY KEY REFERENCES withdrawals(id), holder TEXT NOT NULL,
+ qr TEXT NOT NULL DEFAULT ''
+);

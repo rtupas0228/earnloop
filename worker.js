@@ -48,13 +48,28 @@ if(p==='/api/assistant'&&r.method==='POST'){
 
 if(p==='/api/logout'&&r.method==='POST'){await db.prepare('DELETE FROM sessions WHERE token=?').bind(token).run();return json({ok:true},200,{'Set-Cookie':'session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'});}
 const methods=['GCash','Maya','QR Ph','Bank transfer','PayPal'];
+const payoutMethods=['GCash','Maya','Bank transfer','QR Ph'];
+const demoText=x=>/^DEMO-[A-Za-z0-9][A-Za-z0-9 -]{2,50}$/.test(x);
+const sampleImage=x=>typeof x==='string'&&x.length<=350000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
+if(p==='/api/payment-settings'&&r.method==='GET'){
+ let rows=(await db.prepare('SELECT method,holder,destination,qr FROM payment_settings ORDER BY method').all()).results;
+ return json({testMode:true,accounts:rows});
+}
+if(p==='/api/payment-settings'&&r.method==='POST'&&admin){
+ let method=String(b.method||''),holder=String(b.holder||'').trim(),destination=String(b.destination||'').trim(),qr=String(b.qr||'');
+ if(!methods.includes(method))return json({error:'Invalid method'},400);
+ if(b.remove===true){await db.prepare('DELETE FROM payment_settings WHERE method=?').bind(method).run();return json({ok:true});}
+ if(b.synthetic!==true||!demoText(holder)||(!destination&&!qr)||(destination&&!demoText(destination))||(qr&&!sampleImage(qr)))return json({error:'Use DEMO- account holder and DEMO- destination or a synthetic sample QR image under 250 KB. Test only.'},400);
+ await db.prepare('INSERT INTO payment_settings(method,holder,destination,qr,updated) VALUES(?,?,?,?,?) ON CONFLICT(method) DO UPDATE SET holder=excluded.holder,destination=excluded.destination,qr=excluded.qr,updated=excluded.updated').bind(method,holder,destination,qr,Date.now()).run();
+ return json({ok:true});
+}
 const balanceSQL="(SELECT COALESCE(SUM(commission),0) FROM orders WHERE referrer=? AND status='approved')-(SELECT COALESCE(SUM(amount),0) FROM withdrawals WHERE user_id=? AND status IN ('pending','processing','paid'))";
 const changes=x=>Number(x.meta?.changes||0);
 if(p==='/api/me'){
  let orders=(await db.prepare('SELECT orders.*,manual_payments.method,manual_payments.reference FROM orders LEFT JOIN manual_payments ON orders.id=manual_payments.order_id WHERE user_id=?').bind(user.id).all()).results;
  let earnings=await db.prepare("SELECT COALESCE(SUM(commission),0) AS total FROM orders WHERE referrer=? AND status='approved'").bind(user.id).first();
  let available=await db.prepare('SELECT '+balanceSQL+' AS total').bind(user.id,user.id).first();
- let withdrawals=(await db.prepare("SELECT id,amount,method,status,created,payout_reference FROM withdrawals WHERE user_id=? ORDER BY created DESC").bind(user.id).all()).results;
+ let withdrawals=(await db.prepare("SELECT w.id,w.amount,w.method,w.status,w.created,w.payout_reference,w.destination,d.holder,CASE WHEN length(d.qr)>0 THEN 1 ELSE 0 END AS has_qr FROM withdrawals w LEFT JOIN withdrawal_details d ON d.withdrawal_id=w.id WHERE w.user_id=? ORDER BY w.created DESC").bind(user.id).all()).results;
  return json({email:user.email,code:user.code,admin:!!admin,orders,earnings:earnings.total,available:available.total,withdrawals});
 }
 if(p==='/api/order'&&r.method==='POST'){
@@ -77,15 +92,24 @@ if(p==='/api/download'&&r.method==='GET'){
  return new Response(bytes,{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+f.name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }
 if(p==='/api/withdraw'&&r.method==='POST'){
- let amount=Number(b.amount),method=String(b.method||''),destination=String(b.destination||'').trim();
- if(!Number.isSafeInteger(amount)||amount<10000||!['GCash','Maya','Bank transfer'].includes(method)||!/^DEMO-[A-Za-z0-9-]{3,50}$/.test(destination))return json({error:'Minimum ₱100; use a synthetic DEMO- payout destination'},400);
- let result=await db.prepare('INSERT INTO withdrawals(id,user_id,amount,method,destination,created) SELECT ?,?,?,?,?,? WHERE ('+balanceSQL+')>=?').bind(crypto.randomUUID(),user.id,amount,method,destination,Date.now(),user.id,user.id,amount).run();
- return changes(result)?json({ok:true}):json({error:'Insufficient available commissions'},409);
+ let amount=Number(b.amount),method=String(b.method||''),destination=String(b.destination||'').trim(),holder=String(b.holder||'').trim(),qr=String(b.qr||'');
+ if(!Number.isSafeInteger(amount)||amount<10000||!payoutMethods.includes(method)||b.synthetic!==true||!demoText(holder)||(!destination&&!qr)||(destination&&!demoText(destination))||(qr&&!sampleImage(qr)))return json({error:'Minimum ₱100; use a DEMO- account holder and sample DEMO- wallet or non-payment sample QR image. Never submit a real wallet.'},400);
+ let id=crypto.randomUUID();
+ let result=await db.batch([
+ db.prepare('INSERT INTO withdrawals(id,user_id,amount,method,destination,created) SELECT ?,?,?,?,?,? WHERE ('+balanceSQL+')>=?').bind(id,user.id,amount,method,destination||'DEMO-QR',Date.now(),user.id,user.id,amount),
+ db.prepare('INSERT INTO withdrawal_details(withdrawal_id,holder,qr) SELECT id,?,? FROM withdrawals WHERE id=?').bind(holder,qr,id)
+ ]);
+ return changes(result[0])?json({ok:true,id}):json({error:'Insufficient available commissions'},409);
 }
 if(p==='/api/admin'&&admin){
  let orders=(await db.prepare('SELECT orders.*,users.email,manual_payments.method,manual_payments.reference, CASE WHEN length(manual_payments.proof)>0 THEN 1 ELSE 0 END AS has_proof FROM orders JOIN users ON users.id=orders.user_id LEFT JOIN manual_payments ON manual_payments.order_id=orders.id').all()).results;
- let withdrawals=(await db.prepare('SELECT withdrawals.*,users.email FROM withdrawals JOIN users ON users.id=withdrawals.user_id ORDER BY created DESC').all()).results;
+ let withdrawals=(await db.prepare('SELECT withdrawals.*,users.email,withdrawal_details.holder,CASE WHEN length(withdrawal_details.qr)>0 THEN 1 ELSE 0 END AS has_qr FROM withdrawals JOIN users ON users.id=withdrawals.user_id LEFT JOIN withdrawal_details ON withdrawal_details.withdrawal_id=withdrawals.id ORDER BY created DESC').all()).results;
  return json({orders,withdrawals});
+}
+if(p==='/api/withdrawal-qr'&&r.method==='GET'){
+ let row=await db.prepare('SELECT d.qr,w.user_id FROM withdrawal_details d JOIN withdrawals w ON w.id=d.withdrawal_id WHERE w.id=?').bind(u.searchParams.get('id')||'').first();
+ if(!row||(!admin&&row.user_id!==user.id))return json({error:'Not found'},404);
+ return json({qr:row.qr});
 }
 if(p==='/api/proof'&&admin&&r.method==='GET'){
  let x=await db.prepare('SELECT proof FROM manual_payments WHERE order_id=?').bind(u.searchParams.get('id')||'').first();

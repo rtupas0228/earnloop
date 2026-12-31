@@ -22,8 +22,8 @@ assert.equal((await call('download?id=0',undefined,c)).status,200);
 assert.equal((await call('download?id=1',undefined,c)).status,403);
 assert.equal((await call('me',undefined,b)).data.available,11980);
 assert.equal((await call('me',undefined,a)).data.available,0);
-assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,200);
-assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,409);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet',holder:'DEMO-Referrer',synthetic:true},b)).status,200);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet',holder:'DEMO-Referrer',synthetic:true},b)).status,409);
 let w=(await call('admin',undefined,owner)).data.withdrawals[0];
 assert.equal((await call('payout',{id:w.id,action:'paid',reference:'DEMO-PAID'},owner)).status,409);
 assert.equal((await call('payout',{id:w.id,action:'processing'},owner)).status,200);
@@ -42,7 +42,7 @@ assert.equal((await call('assistant',{...ask,demo:true},owner)).status,200);
 assert.equal((await call('refund',{id},owner)).status,200);
 assert.equal((await call('download?id=0',undefined,c)).status,403);
 assert.equal((await call('me',undefined,b)).data.available,-10000);
-assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,409);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet',holder:'DEMO-Referrer',synthetic:true},b)).status,409);
 // Diary is product 9; bundle retains ID 8 and also grants diary access.
 assert.equal((await call('workspace?id=9',undefined,c)).status,403);
 let journalOrder=await call('order',{product:9,method:'Maya',reference:'DEMO-DIARY1'},c);assert.equal(journalOrder.status,200);
@@ -98,3 +98,32 @@ env.ADMIN_EMAIL=' OWNER@EXAMPLE.TEST ';
 assert.equal((await call('me',undefined,owner)).data.admin,true);
 assert.equal((await call('me',undefined,basicCustomer)).data.admin,false);
 console.log('PASS: Excel-only price and protected downloads, no app/AI, refunds, legacy access preserved, normalized ADMIN_EMAIL');
+
+// V14 receiving and payout instructions: authorization, snapshots, and demo-only guardrails.
+let qr='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhBoAAAAASUVORK5CYII=';
+let setting={method:'GCash',holder:'DEMO-Owner',destination:'DEMO-owner-wallet',qr,synthetic:true};
+assert.equal((await call('payment-settings',setting,b)).status,404);
+assert.equal((await call('payment-settings',{...setting,destination:'09123456789'},owner)).status,400);
+assert.equal((await call('payment-settings',{...setting,synthetic:false},owner)).status,400);
+assert.equal((await call('payment-settings',setting,owner)).status,200);
+let savedAccount=(await call('payment-settings',undefined,c)).data.accounts.find(x=>x.method==='GCash');
+assert.equal(savedAccount.destination,'DEMO-owner-wallet');assert.equal(savedAccount.qr,qr);
+assert.equal((await call('payment-settings',undefined)).status,401);
+let fresh=await accountFactory();
+async function accountFactory(){let f=await accountNew('pay-ref@example.test'),code=(await call('me',undefined,f)).data.code,buyer=await accountNew('pay-buyer@example.test',code);let o=await call('order',{product:2,method:'GCash',reference:'DEMO-NEWPAY1'},buyer);assert.equal(o.status,200);assert.equal((await call('approve',{id:o.data.id,verified:true},owner)).status,200);return f}
+async function accountNew(email,ref){let body={email,password:'synthetic-test-password',ref};assert.equal((await call('register',body)).status,200);return (await call('login',body)).cookie}
+let request={amount:10000,method:'GCash',holder:'DEMO-Affiliate',destination:'',qr,synthetic:true};
+assert.equal((await call('withdraw',{...request,destination:'09123456789'},fresh)).status,400);
+assert.equal((await call('withdraw',{...request,holder:'Actual Name'},fresh)).status,400);
+let rq=await call('withdraw',request,fresh);assert.equal(rq.status,200);
+let details=(await call('admin',undefined,owner)).data.withdrawals.find(w=>w.id===rq.data.id);
+assert.equal(details.holder,'DEMO-Affiliate');assert.equal(details.destination,'DEMO-QR');assert.equal(details.has_qr,1);
+assert.equal((await call('withdrawal-qr?id='+rq.data.id,undefined,b)).status,404);
+assert.equal((await call('withdrawal-qr?id='+rq.data.id,undefined,fresh)).data.qr,qr);
+assert.equal((await call('withdrawal-qr?id='+rq.data.id,undefined,owner)).data.qr,qr);
+assert.equal((await call('payout',{id:rq.data.id,action:'processing'},owner)).status,200);
+assert.equal((await call('payout',{id:rq.data.id,action:'paid',reference:'DEMO-QRPAID'},owner)).status,200);
+assert.equal((await call('me',undefined,fresh)).data.withdrawals[0].payout_reference,'DEMO-QRPAID');
+assert.equal((await call('payment-settings',{method:'GCash',remove:true},owner)).status,200);
+assert.equal((await call('payment-settings',undefined,c)).data.accounts.length,0);
+console.log('PASS: owner-only receiving settings, synthetic fields, QR-only payout snapshots, uploader/owner-only access, payout tracking');
