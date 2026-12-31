@@ -1,0 +1,10 @@
+.welcome-replay{margin:8px 0 0 8px;background:transparent!important;border:1px solid #47664e!important;color:#36553d!important}
+#earnloopWelcomeDialog{width:min(94vw,860px);max-height:92dvh;padding:0;border:1px solid #dbe2d6;border-radius:18px;background:#fffefa;color:#2c4334;box-shadow:0 30px 100px #142c2850;overflow:auto}
+#earnloopWelcomeDialog::backdrop{background:#12261d9c;backdrop-filter:blur(3px)}
+#earnloopWelcomeDialog .welcome-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 17px}
+#earnloopWelcomeDialog .welcome-header strong{font:600 22px Georgia,serif}
+#earnloopWelcomeDialog video{width:100%;display:block;background:#20362c;aspect-ratio:16 / 9}
+#earnloopWelcomeDialog .welcome-actions{display:flex;gap:9px;align-items:center;justify-content:space-between;padding:15px;flex-wrap:wrap}
+#earnloopWelcomeDialog .welcome-skip,#earnloopWelcomeDialog .welcome-quiet{background:#f2f5ee;color:#36553d;border:1px solid #dce4d7;padding:9px 13px}
+#earnloopWelcomeDialog .welcome-label{font-size:12px;color:#637463;flex:1;min-width:150px}
+@media(max-width:500px){#earnloopWelcomeDialog .welcome-actions{justify-content:center}#earnloopWelcomeDialog .welcome-label{text-align:center;flex-basis:100%}.welcome-replay{margin-left:0}}
