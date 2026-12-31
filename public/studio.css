@@ -205,3 +205,13 @@ body{margin:0;background:#e7ebe4;font:14px system-ui,sans-serif;padding:clamp(8p
 
 #elStudio .inline-record-icon{display:inline-block;font-size:17px;margin-right:5px;vertical-align:middle}
 #elStudio .record-icon,#elStudio .goal-art,#elStudio .editorial-cover span{font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+
+/* V16 public preview */
+.preview-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;border:1px solid var(--accent);border-radius:18px;background:var(--soft);color:var(--ink)}
+.preview-banner p{font-size:.86rem;margin:5px 0 0}
+.unlock-link{display:inline-block;text-align:center;text-decoration:none;background:var(--accent);color:var(--contrast,#fff)!important;border-radius:12px;padding:11px 16px;font-weight:700;font-size:14px}
+.purchase-overlay{position:fixed;inset:0;z-index:9999;background:#18282088;display:grid;place-items:center;padding:20px;backdrop-filter:blur(5px)}
+.purchase-card{background:var(--paper,#fff);color:var(--ink);padding:30px;border-radius:26px;box-shadow:0 16px 70px #0004;max-width:440px;width:100%;text-align:center;display:grid;gap:14px;border:1px solid var(--soft)}
+.purchase-card h2,.purchase-card p{margin:0}.purchase-card p{line-height:1.6}.purchase-icon{font-size:42px}.purchase-card button{justify-self:center}
+.preview-banner[hidden],.purchase-overlay[hidden]{display:none!important}
+@media(max-width:650px){.preview-banner{align-items:stretch;flex-direction:column}.purchase-card{padding:24px}}
