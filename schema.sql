@@ -67,3 +67,17 @@ CREATE TABLE IF NOT EXISTS workbook_licenses(
  UNIQUE(order_id,product)
 );
 CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id,expires);
+-- V19: exact currency and checkout minor units; existing orders remain PHP.
+CREATE TABLE IF NOT EXISTS order_payment_currency (
+ order_id TEXT PRIMARY KEY,
+ currency TEXT NOT NULL CHECK(currency IN ('PHP','USD')),
+ checkout_amount INTEGER NOT NULL CHECK(checkout_amount>0),
+ reference_rate REAL NOT NULL
+);
+-- V21: encrypted progress photos, separated by account and payment mode.
+CREATE TABLE IF NOT EXISTS wellness_photos (
+ user_id TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('test','live')),
+ id TEXT NOT NULL, created INTEGER NOT NULL, salt TEXT NOT NULL,
+ iv TEXT NOT NULL, ciphertext TEXT NOT NULL,
+ PRIMARY KEY(user_id,mode,id)
+);

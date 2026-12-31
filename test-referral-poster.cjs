@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+require('./public/referral-qr.js');require('./public/referral-poster.js');
+const code='EARN-0123456789ABCDEF',origin='https://earnloop-bjr.pages.dev',link=ReferralPoster.linkFor(origin,code);
+assert.equal(link,origin+'/?ref='+code);
+assert.match(ReferralPoster.captionFor(link,code,false),/TEST ONLY/);
+assert(ReferralPoster.captionFor(link,code,true).includes(link));
+const qr=ReferralQR(link);assert(qr.length>=21&&qr.every(row=>row.length===qr.length));
+let nodes={};global.document={getElementById(id){return nodes[id]??=(id==='referralPosterCanvas'?{getContext(){return new Proxy({measureText(t){return {width:t.length*12}}},{get(o,k){return o[k]??(()=>{})}})}}:{value:id==='referralPosterTheme'?'botanical':'',textContent:'',showModal(){this.open=true},close(){this.open=false}})}};
+ReferralPoster.open({code,origin,live:true});assert.equal(nodes.referralPosterLink.value,link);assert.equal(nodes.referralPosterCode.textContent,code);assert(nodes.referralPosterDialog.open);
+nodes.referralPosterTheme.value='midnight';nodes.referralPosterTheme.onchange();
+nodes.referralPosterClose.onclick();assert(!nodes.referralPosterDialog.open);
+ReferralPoster.open({code,origin,live:false});assert.match(nodes.referralPosterStatus.textContent,/Test poster/);
+assert.throws(()=>ReferralPoster.open({code:'invalid',origin,live:true}));
+const html=fs.readFileSync(__dirname+'/public/index.html','utf8');
+assert(html.includes("ReferralPoster.open({code:me.code,origin:location.origin,live:livePayment})"));
+assert(html.includes("new URLSearchParams(location.search).get('ref')"));
+console.log('PASS: exact referral URL, valid QR matrix, signed-in account code, poster dialog and theme control, test notice, registration prefill integration');
