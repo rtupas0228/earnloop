@@ -1,0 +1,35 @@
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import worker from './worker.js';
+let sql=new DatabaseSync(':memory:');sql.exec(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+const DB={prepare(query){const wrap=(args=[])=>({bind(...next){return wrap(next)},async first(){return sql.prepare(query).get(...args)??null},async all(){return {results:sql.prepare(query).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}}});return wrap()},async batch(stmts){sql.exec('BEGIN');try{let rs=[];for(let s of stmts)rs.push(await s.run());sql.exec('COMMIT');return rs}catch(e){sql.exec('ROLLBACK');throw e}}};
+let env={DB,ADMIN_EMAIL:'owner@example.test',ADMIN_SETUP_KEY:'test-setup',ASSETS:{fetch(){return new Response('assets')}}};
+let root='https://earnloop.example';
+async function call(path,body,cookie){let r=await worker.fetch(new Request(root+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{Origin:root,...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})}),env);return {status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.arrayBuffer(),cookie:r.headers.get('set-cookie')?.split(';')[0]}}
+async function account(email,ref,setup){let body={email,password:'synthetic-test-password',ref,setup};assert.equal((await call('register',body)).status,200);let x=await call('login',body);assert.equal(x.status,200);return x.cookie}
+let owner=await account('owner@example.test',null,'test-setup'),a=await account('a@example.test'),aCode=(await call('me',undefined,a)).data.code,b=await account('b@example.test',aCode),bCode=(await call('me',undefined,b)).data.code,c=await account('c@example.test',bCode);
+assert.equal((await call('download?id=0',undefined,c)).status,403);
+assert.equal((await call('order',{product:0,method:'GCash',reference:'REAL-1234'},c)).status,400);
+let order=await call('order',{product:0,method:'GCash',reference:'DEMO-1234'},c);assert.equal(order.status,200);let id=order.data.id;
+assert.equal((await call('order',{product:1,method:'GCash',reference:'DEMO-1234'},b)).status,409);
+assert.equal((await call('me',undefined,b)).data.orders.length,0);
+assert.equal((await call('approve',{id,verified:true},c)).status,404);
+assert.equal((await call('approve',{id},owner)).status,400);
+assert.equal((await call('approve',{id,verified:true},owner)).status,200);
+assert.equal((await call('approve',{id,verified:true},owner)).status,409);
+assert.equal((await call('download?id=0',undefined,c)).status,200);
+assert.equal((await call('download?id=1',undefined,c)).status,403);
+assert.equal((await call('me',undefined,b)).data.available,11980);
+assert.equal((await call('me',undefined,a)).data.available,0);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,200);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,409);
+let w=(await call('admin',undefined,owner)).data.withdrawals[0];
+assert.equal((await call('payout',{id:w.id,action:'paid',reference:'DEMO-PAID'},owner)).status,409);
+assert.equal((await call('payout',{id:w.id,action:'processing'},owner)).status,200);
+assert.equal((await call('payout',{id:w.id,action:'paid',reference:'DEMO-PAID'},owner)).status,200);
+assert.equal((await call('refund',{id},owner)).status,200);
+assert.equal((await call('download?id=0',undefined,c)).status,403);
+assert.equal((await call('me',undefined,b)).data.available,-10000);
+assert.equal((await call('withdraw',{amount:10000,method:'GCash',destination:'DEMO-wallet'},b)).status,409);
+console.log('PASS: signup, authorization, duplicate reference rollback, manual approval, direct-only commission, protected workbook, withdrawal reserve, payout state transitions and refund reversal');

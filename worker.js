@@ -1,17 +1,76 @@
+import workbooks from './workbooks.js';
 const products=[['My Money Diary', 599],['Career Journey', 699],['Business Studio', 999],['My Life Organizer', 799],['Freelancer Workspace', 999],['Content Studio', 799],['Wellness Diary', 599],['Operations Hub', 1499]];
 products.push(['All-Access Collection',3499,null]);
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)));const enc=new TextEncoder();
 async function hash(p,s){let k=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(s),iterations:100000,hash:'SHA-256'},k,256))}
 const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'Cache-Control':'no-store',...headers}});
-export default {async fetch(r,e){try{let u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return e.ASSETS.fetch(r);if(r.method==='POST'&&r.headers.get('Origin')!==u.origin)return json({error:'Invalid origin'},403);let b=r.method==='POST'?await r.json():{},db=e.DB;let token=(r.headers.get('Cookie')||'').match(/(?:^|; )session=([a-f0-9]+)/)?.[1];let user=token?await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id WHERE token=? AND expires>?').bind(token,Date.now()).first():null;let admin=user&&e.ADMIN_EMAIL&&user.email===e.ADMIN_EMAIL.toLowerCase();
+export default {async fetch(r,e){try{let u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return e.ASSETS.fetch(r);if(r.method==='POST'&&r.headers.get('Origin')!==u.origin)return json({error:'Invalid origin'},403);if(r.method==='POST'&&Number(r.headers.get('Content-Length')||0)>500000)return json({error:'Request too large'},413);let b=r.method==='POST'?await r.json():{},db=e.DB;let token=(r.headers.get('Cookie')||'').match(/(?:^|; )session=([a-f0-9]+)/)?.[1];let user=token?await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id WHERE token=? AND expires>?').bind(token,Date.now()).first():null;let admin=user&&e.ADMIN_EMAIL&&user.email===e.ADMIN_EMAIL.toLowerCase();
 if(p==='/api/products')return json(products.map(([name,price],id)=>({name,price,id})));
-if(p==='/api/register'&&r.method==='POST'){let email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||pw.length<12||pw.length>128)return json({error:'Valid email and 12–128 character password required'},400);if(email===String(e.ADMIN_EMAIL||'').toLowerCase()&&(!e.ADMIN_SETUP_KEY||b.setup!==e.ADMIN_SETUP_KEY))return json({error:'Owner setup key required'},403);let ref=b.ref?await db.prepare('SELECT id FROM users WHERE code=?').bind(String(b.ref).toUpperCase()).first():null;if(b.ref&&!ref)return json({error:'Unknown referral'},400);let id=crypto.randomUUID(),salt=random();await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(id,email,await hash(pw,salt),salt,'EARN-'+random().slice(0,16).toUpperCase(),ref?.id||null).run();return json({ok:true});}
+if(p==='/api/register'&&r.method==='POST'){let email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||pw.length<12||pw.length>128)return json({error:'Valid email and 12–128 character password required'},400);if(email===String(e.ADMIN_EMAIL||'').toLowerCase()&&(!e.ADMIN_SETUP_KEY||b.setup!==e.ADMIN_SETUP_KEY))return json({error:'Owner setup key required'},403);let duplicate=await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first();if(duplicate)return json({error:'Email already registered. Please sign in.'},409);let ref=b.ref?await db.prepare('SELECT id FROM users WHERE code=?').bind(String(b.ref).toUpperCase()).first():null;if(b.ref&&!ref)return json({error:'Unknown referral'},400);let id=crypto.randomUUID(),salt=random();await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(id,email,await hash(pw,salt),salt,'EARN-'+random().slice(0,16).toUpperCase(),ref?.id||null).run();return json({ok:true});}
 if(p==='/api/login'&&r.method==='POST'){let a=await db.prepare('SELECT * FROM users WHERE email=?').bind(String(b.email||'').toLowerCase()).first();if(!a||await hash(String(b.password||''),a.salt)!==a.password)return json({error:'Invalid credentials'},401);let t=random();await db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(t,a.id,Date.now()+86400000).run();return json({ok:true},200,{'Set-Cookie':`session=${t}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`});}
 if(!user)return json({error:'Sign in required'},401);
 if(p==='/api/logout'&&r.method==='POST'){await db.prepare('DELETE FROM sessions WHERE token=?').bind(token).run();return json({ok:true},200,{'Set-Cookie':'session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'});}
-if(p==='/api/me'){let orders=(await db.prepare('SELECT * FROM orders WHERE user_id=?').bind(user.id).all()).results;let earnings=await db.prepare("SELECT COALESCE(SUM(commission),0) AS total FROM orders WHERE referrer=? AND status='approved'").bind(user.id).first();return json({email:user.email,code:user.code,admin:!!admin,orders,earnings:earnings.total});}
-if(p==='/api/order'&&r.method==='POST'){let i=Number(b.product);if(!Number.isInteger(i)||!products[i])return json({error:'Invalid product'},400);let existing=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product=? AND status IN ('pending','approved')").bind(user.id,i).first();if(existing)return json({error:'Already requested'},409);let amount=products[i][1]*100;await db.prepare('INSERT INTO orders(id,user_id,product,amount,referrer,commission) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0).run();return json({ok:true});}
-if(p==='/api/admin'&&admin)return json((await db.prepare('SELECT orders.*,users.email FROM orders JOIN users ON users.id=orders.user_id').all()).results);
-if(p==='/api/approve'&&admin&&r.method==='POST'){await db.prepare("UPDATE orders SET status='approved' WHERE id=? AND status='pending'").bind(String(b.id)).run();return json({ok:true});}
+const methods=['GCash','Maya','QR Ph','Bank transfer','PayPal'];
+const balanceSQL="(SELECT COALESCE(SUM(commission),0) FROM orders WHERE referrer=? AND status='approved')-(SELECT COALESCE(SUM(amount),0) FROM withdrawals WHERE user_id=? AND status IN ('pending','processing','paid'))";
+const changes=x=>Number(x.meta?.changes||0);
+if(p==='/api/me'){
+ let orders=(await db.prepare('SELECT orders.*,manual_payments.method,manual_payments.reference FROM orders LEFT JOIN manual_payments ON orders.id=manual_payments.order_id WHERE user_id=?').bind(user.id).all()).results;
+ let earnings=await db.prepare("SELECT COALESCE(SUM(commission),0) AS total FROM orders WHERE referrer=? AND status='approved'").bind(user.id).first();
+ let available=await db.prepare('SELECT '+balanceSQL+' AS total').bind(user.id,user.id).first();
+ let withdrawals=(await db.prepare("SELECT id,amount,method,status,created,payout_reference FROM withdrawals WHERE user_id=? ORDER BY created DESC").bind(user.id).all()).results;
+ return json({email:user.email,code:user.code,admin:!!admin,orders,earnings:earnings.total,available:available.total,withdrawals});
+}
+if(p==='/api/order'&&r.method==='POST'){
+ let i=Number(b.product),method=String(b.method||''),reference=String(b.reference||'').trim().toUpperCase(),proof=String(b.proof||'');
+ if(!Number.isInteger(i)||!products[i]||!methods.includes(method)||!/^DEMO-[A-Z0-9-]{4,50}$/.test(reference))return json({error:'Choose a payment method and a unique synthetic reference starting DEMO-'},400);
+ if(proof&&(proof.length>350000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof)))return json({error:'Optional sample PNG/JPEG/WebP proof must be under 250 KB'},400);
+ let id=crypto.randomUUID(),amount=products[i][1]*100;
+ let result=await db.batch([
+ db.prepare("INSERT INTO orders(id,user_id,product,amount,referrer,commission) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM orders WHERE user_id=? AND status IN ('pending','approved') AND (product=? OR product=8))").bind(id,user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0,user.id,i),
+ db.prepare('INSERT INTO manual_payments(order_id,method,reference,proof,created) SELECT id,?,?,?,? FROM orders WHERE id=?').bind(method,reference,proof,Date.now(),id)]);
+ if(!changes(result[0]))return json({error:'Already purchased or requested'},409);
+ return json({ok:true,id});
+}
+if(p==='/api/download'&&r.method==='GET'){
+ let i=Number(u.searchParams.get('id'));
+ if(!Number.isInteger(i)||i<0||i>=workbooks.length)return json({error:'Invalid workbook'},400);
+ let access=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();
+ if(!access)return json({error:'Purchase approval required'},403);
+ let f=workbooks[i],bytes=Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0));
+ return new Response(bytes,{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+f.name+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+}
+if(p==='/api/withdraw'&&r.method==='POST'){
+ let amount=Number(b.amount),method=String(b.method||''),destination=String(b.destination||'').trim();
+ if(!Number.isSafeInteger(amount)||amount<10000||!['GCash','Maya','Bank transfer'].includes(method)||!/^DEMO-[A-Za-z0-9-]{3,50}$/.test(destination))return json({error:'Minimum ₱100; use a synthetic DEMO- payout destination'},400);
+ let result=await db.prepare('INSERT INTO withdrawals(id,user_id,amount,method,destination,created) SELECT ?,?,?,?,?,? WHERE ('+balanceSQL+')>=?').bind(crypto.randomUUID(),user.id,amount,method,destination,Date.now(),user.id,user.id,amount).run();
+ return changes(result)?json({ok:true}):json({error:'Insufficient available commissions'},409);
+}
+if(p==='/api/admin'&&admin){
+ let orders=(await db.prepare('SELECT orders.*,users.email,manual_payments.method,manual_payments.reference, CASE WHEN length(manual_payments.proof)>0 THEN 1 ELSE 0 END AS has_proof FROM orders JOIN users ON users.id=orders.user_id LEFT JOIN manual_payments ON manual_payments.order_id=orders.id').all()).results;
+ let withdrawals=(await db.prepare('SELECT withdrawals.*,users.email FROM withdrawals JOIN users ON users.id=withdrawals.user_id ORDER BY created DESC').all()).results;
+ return json({orders,withdrawals});
+}
+if(p==='/api/proof'&&admin&&r.method==='GET'){
+ let x=await db.prepare('SELECT proof FROM manual_payments WHERE order_id=?').bind(u.searchParams.get('id')||'').first();
+ return x?json({proof:x.proof}):json({error:'Not found'},404);
+}
+if(['/api/approve','/api/reject','/api/refund'].includes(p)&&admin&&r.method==='POST'){
+ let from=p==='/api/refund'?'approved':'pending',to=p==='/api/approve'?'approved':p==='/api/refund'?'refunded':'rejected';
+ if(p==='/api/approve'&&b.verified!==true)return json({error:'Confirm that you checked the sample transaction'},400);
+ let sql="UPDATE orders SET status=? WHERE id=? AND status=?";
+ if(p==='/api/approve')sql+=' AND EXISTS(SELECT 1 FROM manual_payments WHERE order_id=orders.id)';
+ let result=await db.prepare(sql).bind(to,String(b.id),from).run();
+ return changes(result)?json({ok:true}):json({error:'Order missing, legacy order, or already processed'},409);
+}
+if(p==='/api/payout'&&admin&&r.method==='POST'){
+ let id=String(b.id),action=String(b.action),reference=String(b.reference||'').trim().toUpperCase(),result;
+ if(action==='processing')result=await db.prepare("UPDATE withdrawals SET status='processing' WHERE id=? AND status='pending'").bind(id).run();
+ else if(action==='rejected')result=await db.prepare("UPDATE withdrawals SET status='rejected' WHERE id=? AND status IN ('pending','processing')").bind(id).run();
+ else if(action==='paid'){
+ if(!/^DEMO-[A-Z0-9-]{4,50}$/.test(reference))return json({error:'Enter a synthetic payout reference beginning DEMO-'},400);
+ result=await db.prepare("UPDATE withdrawals SET status='paid',payout_reference=? WHERE id=? AND status='processing' AND (SELECT COALESCE(SUM(commission),0) FROM orders WHERE referrer=withdrawals.user_id AND status='approved') >= (SELECT COALESCE(SUM(amount),0) FROM withdrawals w WHERE w.user_id=withdrawals.user_id AND w.status IN ('pending','processing','paid'))").bind(reference,id).run();
+ }else return json({error:'Invalid action'},400);
+ return changes(result)?json({ok:true}):json({error:'Invalid transition or insufficient balance after refund'},409);
+}
 if(p==='/api/workspace'){let i=Number(r.method==='POST'?b.product:u.searchParams.get('id'));if(!Number.isInteger(i)||i<0||i>7)return json({error:'Invalid app'},400);let access=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8) AND status='approved'").bind(user.id,i).first();if(!access)return json({error:'Purchase approval required'},403);if(r.method==='POST'){let data=JSON.stringify(b.data);if(!data||data.length>100000)return json({error:'Workspace too large'},400);await db.prepare('INSERT INTO workspaces VALUES(?,?,?) ON CONFLICT(user_id,product) DO UPDATE SET data=excluded.data').bind(user.id,i,data).run();return json({ok:true});}let row=await db.prepare('SELECT data FROM workspaces WHERE user_id=? AND product=?').bind(user.id,i).first();return json(row?JSON.parse(row.data):null);}
-return json({error:'Not found'},404);}catch(err){return json({error:'Request failed. Check setup or duplicate account.'},400)}}};
+return json({error:'Not found'},404);}catch(err){console.error('EarnLoop request failed',String(err));let message=String(err);if(/no such table/i.test(message))return json({error:'Database tables missing. Owner must run schema.sql in D1.'},503);if(/unique constraint/i.test(message))return json({error:'Account or record already exists. Try signing in.'},409);return json({error:'Server setup error. Owner should check Worker logs and D1 binding.'},500)}}};
