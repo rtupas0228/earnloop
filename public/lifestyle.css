@@ -1,0 +1,18 @@
+#elLifestyle[hidden]{display:none!important}
+#elLifestyle{display:grid;gap:15px}
+.ls-card{background:var(--paper,#fff);border:1px solid var(--line,#e0e9e2);border-radius:24px;padding:clamp(15px,2.5vw,24px);box-shadow:0 10px 30px #213c2910;min-width:0}
+.ls-hero{background:linear-gradient(135deg,var(--accent,#397653),#344f60);color:white;padding:22px;border-radius:22px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ls-hero h3,.ls-hero p{color:#fff;margin:4px 0}.ls-hero h3{font-family:Georgia,serif;font-size:1.65rem}.ls-hero span{font-size:36px}
+.ls-card h3{margin:0 0 10px;font-size:1.15rem}.ls-card p{margin:7px 0;line-height:1.5}
+.ls-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.ls-tabs button[aria-pressed=true]{background:var(--accent,#315b47);color:#fff}
+.ls-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end;margin:12px 0}
+.ls-fields label{font-size:.85rem;font-weight:650;display:grid;gap:5px;min-width:0}.ls-fields input,.ls-fields select,.ls-fields textarea{width:100%;box-sizing:border-box}
+.ls-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.ls-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.ls-day{border:1px solid #dbe5dd;background:#f5f8f2;color:#233f36;padding:14px;border-radius:17px;display:flex;flex-direction:column;gap:7px}.ls-day.rest{background:#f7f4ec;color:#5a5144}.ls-day h4{font-size:1rem;margin:0}.ls-day small{font-size:.78rem}.ls-day ul{margin:0;padding-left:18px;font-size:.86rem}.ls-day li{margin:6px 0}.ls-day button{margin-top:auto}.ls-note{font-size:.84rem;color:var(--muted,#526959)}
+.ls-wall-grid,.ls-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.ls-wallpaper{max-width:300px;width:100%;height:auto;display:block;margin:auto;border-radius:16px;box-shadow:0 12px 30px #172f2440}.ls-vault-shot{min-width:0;background:#f4f6f2;border-radius:14px;overflow:hidden;text-align:center;color:#203b32;padding:9px}.ls-vault-shot img{width:100%;height:230px;object-fit:contain;display:block;background:#e8ede7;border-radius:10px}.ls-vault-shot small{display:block;padding:5px}
+.ls-chart{width:100%;height:auto;background:#fff;border:1px solid #d9e4dc;border-radius:12px}.ls-log{display:grid;gap:7px}.ls-log-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid #e3e7e1;padding:8px 0}.ls-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.ls-stat{padding:13px;background:#eaf2e9;color:#234537;border-radius:13px}.ls-stat strong{display:block;font-size:1.25rem}
+.ls-foods{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.ls-foods article{border-radius:14px;padding:13px;background:#f8f0dd;color:#493d29}.ls-foods h4{margin:0 0 5px}
+.ls-status{font-size:.85rem;min-height:1em}
+@media(max-width:650px){.ls-wall-grid{grid-template-columns:1fr}.ls-vault-shot img{height:170px}.ls-card{border-radius:17px}.ls-week{grid-template-columns:repeat(2,minmax(0,1fr))}.ls-day{padding:10px}}

@@ -1,0 +1,16 @@
+#referralPosterDialog{width:min(900px,94vw);max-height:92dvh;overflow:auto;padding:0;border:0;border-radius:24px;box-shadow:0 24px 80px #1c392855;color:#203b32;background:#f9fbf6}
+#referralPosterDialog::backdrop{background:#12281eb0}
+.referral-poster-inner{padding:clamp(14px,3vw,28px)}
+.referral-poster-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.referral-poster-head h2{margin:0;font-size:1.6rem}
+.referral-poster-layout{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:16px}
+#referralPosterCanvas{width:100%;height:auto;border-radius:12px;box-shadow:0 10px 25px #18332622;display:block}
+.referral-poster-controls{display:flex;flex-direction:column;gap:12px;min-width:0}
+.referral-poster-controls label{font-weight:600;display:flex;flex-direction:column;gap:5px}
+.referral-poster-controls input,.referral-poster-controls select,.referral-poster-controls textarea{width:100%;box-sizing:border-box;margin:0}
+.referral-poster-controls textarea{resize:vertical;min-height:166px;font-size:.9rem}
+.referral-poster-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.referral-poster-actions button{width:100%;margin:0}
+#referralPosterStatus{font-size:.88rem;margin:0}
+#referralPosterCode{font-weight:700;overflow-wrap:anywhere}
+@media(max-width:650px){.referral-poster-layout{grid-template-columns:1fr}#referralPosterCanvas{max-height:56vh;object-fit:contain}.referral-poster-actions{grid-template-columns:1fr}}
