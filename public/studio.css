@@ -114,3 +114,94 @@ body{margin:0;background:#e7ebe4;font:14px system-ui,sans-serif;padding:clamp(8p
 #elStudio[data-tier="basic"] .panel,#elStudio[data-tier="basic"] .metric,#elStudio[data-tier="basic"] .journal{border-radius:8px;box-shadow:none}
 #elStudio[data-tier="basic"] .metric.heroMetric{background:var(--paper);color:var(--ink);border-color:var(--line)}
 #elStudio[data-tier="basic"] .metric.heroMetric .label,#elStudio[data-tier="basic"] .metric.heroMetric .caption{color:var(--sub)}
+
+/* V12 — distinct premium record surfaces, themed throughout each workspace. */
+#elStudio[data-tier="premium"]{--tone1:#e5efe2;--tone2:#f6e2d9;--tone3:#eae1f7;--tone4:#f9edc8;--tone5:#e2ecf6;--tone-ink:#33443b}
+#elStudio[data-tier="premium"] .panel{padding:clamp(15px,2.5vw,24px);box-shadow:0 5px 16px #22342708}
+#elStudio[data-tier="premium"] .panel>h3{font-size:17px;font-weight:700;margin:0 0 14px}
+#elStudio[data-tier="premium"] .record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin-top:12px}
+#elStudio[data-tier="premium"] .record-panel{background:transparent;border:0;padding:2px;box-shadow:none}
+#elStudio[data-tier="premium"] .record-panel>h3{padding:10px 0 0;font-size:20px;font-family:Georgia,serif;font-weight:600}
+#elStudio .record-card{--cardtone:var(--tone1);display:flex;flex-direction:column;gap:11px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 4px 16px #2234270a;overflow:hidden;position:relative}
+#elStudio .record-card.tone-1{--cardtone:var(--tone2)}
+#elStudio .record-card.tone-2{--cardtone:var(--tone3)}
+#elStudio .record-card.tone-3{--cardtone:var(--tone4)}
+#elStudio .record-card.tone-4{--cardtone:var(--tone5)}
+#elStudio .record-top{display:flex;align-items:flex-start;gap:10px;min-width:0}
+#elStudio .record-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+#elStudio .record-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:14px;background:var(--cardtone);color:var(--tone-ink);font-size:25px;line-height:1}
+#elStudio .record-card .rowtitle{font-size:16px;line-height:1.3;font-weight:650;margin:3px 0 4px}
+#elStudio .record-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#elStudio .category-pill,#elStudio .record-status{display:inline-block;font-size:11px;font-weight:650;line-height:1.3;padding:5px 8px;border-radius:999px;background:var(--cardtone);color:var(--tone-ink);max-width:100%;overflow-wrap:anywhere}
+#elStudio .record-status{background:var(--bg);color:var(--sub);border:1px solid var(--line)}
+#elStudio .record-status.is-done{background:#dcefe2;color:#27583c;border-color:#cce5d4}
+#elStudio .record-status.is-late{background:#fde6df;color:#8a3930;border-color:#f5d0c5}
+#elStudio .record-date{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+#elStudio .record-value{font:600 clamp(17px,2.5vw,25px)/1.15 Georgia,serif;letter-spacing:-.4px;overflow-wrap:anywhere;min-width:0;text-align:right}
+#elStudio .record-note{font-size:13px;line-height:1.5;color:var(--sub);margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#elStudio .record-card .record-actions,#elStudio .personal-goal .record-actions,#elStudio .memory-card .record-actions{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);gap:6px}
+#elStudio .record-card .record-actions button,#elStudio .personal-goal .record-actions button,#elStudio .memory-card .record-actions button{font-size:12px;min-height:36px;border-radius:9px;padding:7px 9px}
+#elStudio .record-card .act-complete,#elStudio .personal-goal .act-complete{background:var(--accent);color:var(--contrast);border-color:var(--accent)}
+#elStudio .date-heading{font-size:12px;font-weight:700;color:var(--sub);margin:16px 0 5px;letter-spacing:.5px}
+#elStudio .transaction-group .record-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin-top:0}
+#elStudio .transaction{border-left:5px solid var(--cardtone);border-radius:13px}
+#elStudio .transaction .record-icon{border-radius:50%}
+#elStudio .record-card.business{border-radius:10px;border-top:4px solid var(--accent)}
+#elStudio .business .value-zone,#elStudio .operations .value-zone{display:flex;align-items:end;justify-content:space-between;gap:7px;flex-wrap:wrap;padding:12px 10px;background:var(--bg);border-radius:8px}
+#elStudio .business .value-zone .record-value,#elStudio .operations .value-zone .record-value{text-align:left}
+#elStudio .planner{background:linear-gradient(130deg,var(--paper) 65%,var(--soft));border-radius:18px}
+#elStudio .planner-top{display:flex;gap:11px;align-items:center;min-width:0}
+#elStudio .planner-top .record-icon{width:30px;height:30px;flex:0 0 30px;border-radius:50%;font-size:18px}
+#elStudio .date-tile{background:var(--cardtone);color:var(--tone-ink);border-radius:12px;min-width:52px;padding:6px 5px;display:grid;place-items:center;align-content:center;line-height:1.1;flex:none}
+#elStudio .date-tile small{font-size:11px;font-weight:600}
+#elStudio .date-tile strong{font:600 27px Georgia,serif}
+#elStudio .planner-time{font-size:13px;font-weight:600;color:var(--sub)}
+#elStudio .personal-goal{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:15px;display:flex;gap:12px;min-width:0;box-shadow:0 4px 10px #2234270a;align-items:flex-start}
+#elStudio .goal-art{width:55px;height:55px;flex:none;background:radial-gradient(circle at 30% 25%,var(--shape) 0 24%,transparent 25%),radial-gradient(circle at 73% 72%,var(--second) 0 22%,transparent 23%),var(--soft);border-radius:20px;display:grid;place-items:center;color:var(--ink);font:32px Georgia}
+#elStudio .personal-goal .rowtitle{font:600 18px Georgia;margin:5px 0}
+#elStudio .personal-goal .goal{padding:8px 0;border:0}
+#elStudio .opportunity{border-bottom:4px solid var(--cardtone)}
+#elStudio .opportunity .record-icon{border-radius:9px 9px 18px 9px}
+#elStudio .client{border-radius:8px 8px 18px 18px;border-top:4px solid var(--second)}
+#elStudio .receipt-line{padding:8px 0;border-top:1px dashed var(--sub);border-bottom:1px dashed var(--sub)}
+#elStudio .editorial{padding:0;gap:0;border-radius:19px}
+#elStudio .editorial-cover{height:90px;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:16px 19px;color:var(--tone-ink);background:radial-gradient(circle at 90% -10%,#ffffff8c 0 28%,transparent 29%),radial-gradient(circle at 50% 125%,#ffffff80 0 40%,transparent 41%),var(--cardtone)}
+#elStudio .editorial-cover span{font:52px Georgia}
+#elStudio .editorial-cover div{font:600 19px Georgia;text-align:right;max-width:70%}
+#elStudio .editorial-content{display:flex;flex-direction:column;gap:10px;padding:15px;flex:1}
+#elStudio .wellness{border-radius:24px;background:linear-gradient(155deg,var(--paper) 58%,var(--soft))}
+#elStudio .wellness .record-icon{border-radius:50%;width:48px;height:48px;flex-basis:48px}
+#elStudio .operations{border-radius:10px;border-left:4px solid var(--second)}
+#elStudio .operations .record-icon{border-radius:7px}
+#elStudio .operations .record-value{font-family:system-ui;font-weight:750;font-variant-numeric:tabular-nums}
+#elStudio .memory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+#elStudio .memory-card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:7px;box-shadow:0 5px 16px #523b4120;min-width:0}
+#elStudio .memory-cover,#elStudio .memory-photo{display:grid;place-items:center;width:100%;height:118px;object-fit:cover;border-radius:7px;background:radial-gradient(circle at 15% 24%,var(--second) 0 12%,transparent 13%),radial-gradient(circle at 82% 80%,var(--shape) 0 17%,transparent 18%),var(--soft);font-size:40px}
+#elStudio .memory-copy{padding:10px;overflow-wrap:anywhere}
+#elStudio .memory-copy strong{font:600 17px Georgia}
+#elStudio .memory-copy p{font-size:12px;color:var(--sub);margin:7px 0 10px;white-space:pre-wrap}
+#elStudio[data-tier="premium"] .journal{border-radius:10px 24px 24px 10px;box-shadow:inset 8px 0 0 var(--soft),0 8px 20px #332e2510;padding:24px 20px}
+#elStudio[data-tier="premium"] .journal> .spread h3{font:600 23px Georgia}
+#elStudio[data-tier="premium"] .column{padding:12px;border:1px solid var(--line);border-top:4px solid var(--accent)}
+#elStudio[data-tier="premium"] .column.stage-1{border-top-color:var(--second)}
+#elStudio[data-tier="premium"] .column.stage-2{border-top-color:var(--shape)}
+#elStudio .stage-count{display:inline-flex;min-width:22px;justify-content:center;margin-left:4px;background:var(--soft);padding:2px 5px;border-radius:10px;font-size:11px}
+#elStudio[data-tier="premium"] .boardtask{padding:12px;border-radius:12px;box-shadow:0 3px 8px #00000008}
+#elStudio[data-tier="premium"] .event{padding:11px 12px}
+#elStudio[data-tier="premium"] .event p{font-size:14px;font-weight:650}
+#elStudio[data-tier="premium"] .check{border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--bg);margin:7px 0}
+#elStudio[data-style="botanical"] .record-card.tone-0 .record-icon{background:radial-gradient(circle at 20% 20%,#f6d9d6 0 20%,transparent 21%),#e2efdb}
+#elStudio[data-style="chibi"] .planner .date-tile{border-radius:16px 16px 16px 5px}
+#elStudio[data-style="paw"] .editorial-cover{background:radial-gradient(circle at 85% 25%,#ffffff9c 0 7%,transparent 8%),radial-gradient(circle at 93% 47%,#ffffff9c 0 8%,transparent 9%),radial-gradient(circle at 75% 50%,#ffffff9c 0 8%,transparent 9%),radial-gradient(circle at 85% 75%,#ffffff9c 0 15%,transparent 16%),var(--cardtone)}
+#elStudio[data-style="ocean"] .wellness{border-radius:28px 12px 28px 12px}
+#elStudio[data-style="plain"] .record-card{--cardtone:#e8e9e4;box-shadow:none}
+#elStudio[data-style="plain"] .editorial-cover{background:var(--cardtone)}
+#elStudio[data-style="night"],#elStudio[data-style="luxury"]{--tone1:#dce4d7;--tone2:#ead5ca;--tone3:#e3d5f0;--tone4:#e3d7af;--tone5:#d0e1ea}
+#elStudio[data-style="night"] .danger,#elStudio[data-style="luxury"] .danger{color:#ffb2b2}
+#elStudio[data-style="night"] .primary,#elStudio[data-style="night"] .act-complete{background:#a995ec;color:#171b2b}
+#elStudio[data-style="luxury"] .primary,#elStudio[data-style="luxury"] .act-complete{background:#dcc18a;color:#29241c}
+#elStudio[data-tier="premium"] .two .record-grid{grid-template-columns:1fr}
+@media(max-width:510px){#elStudio[data-tier="premium"] .record-grid{grid-template-columns:1fr}#elStudio .transaction-group .record-grid{grid-template-columns:1fr}#elStudio .record-card{padding:13px;gap:9px}#elStudio .editorial{padding:0}#elStudio .record-icon{flex-basis:36px;width:36px;height:36px;font-size:20px}#elStudio .planner-top .record-icon{display:none}#elStudio .record-card .record-actions button{min-height:40px}#elStudio .personal-goal{padding:12px;gap:8px}#elStudio .goal-art{width:40px;height:40px;border-radius:13px}}
+
+#elStudio .inline-record-icon{display:inline-block;font-size:17px;margin-right:5px;vertical-align:middle}
+#elStudio .record-icon,#elStudio .goal-art,#elStudio .editorial-cover span{font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
