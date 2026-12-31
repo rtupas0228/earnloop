@@ -8,3 +8,6 @@
 #earnloopWelcomeDialog .welcome-skip,#earnloopWelcomeDialog .welcome-quiet{background:#f2f5ee;color:#36553d;border:1px solid #dce4d7;padding:9px 13px}
 #earnloopWelcomeDialog .welcome-label{font-size:12px;color:#637463;flex:1;min-width:150px}
 @media(max-width:500px){#earnloopWelcomeDialog .welcome-actions{justify-content:center}#earnloopWelcomeDialog .welcome-label{text-align:center;flex-basis:100%}.welcome-replay{margin-left:0}}
+.welcome-player{position:relative}
+#earnloopWelcomeDialog .welcome-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:88%;padding:14px 20px;background:#254c37;color:white;box-shadow:0 5px 28px #0005;border:1px solid #fff;border-radius:99px;font-size:clamp(12px,2.5vw,17px);font-weight:700}
+#earnloopWelcomeDialog .welcome-play[hidden]{display:none}
