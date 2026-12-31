@@ -9,3 +9,8 @@ run_worker_first = true
 binding = "DB"
 database_name = "earnloop"
 database_id = "17028e31-6daf-4433-a3fb-95781fcb65be"
+[ai]
+binding = "AI"
+
+[vars]
+AI_ENABLED = "true"
