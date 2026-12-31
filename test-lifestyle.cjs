@@ -10,3 +10,9 @@ require('./public/lifestyle.js');const L=globalThis.EarnLoopLifestyle;
  const salt=L.b64(crypto.getRandomValues(new Uint8Array(16))),key=await L.vaultKey('synthetic-passphrase',salt),photo={date:'2027-01-03',photo:'data:image/jpeg;base64,AAAA'};let sealed=await L.sealPhoto(photo,key,salt);assert(!sealed.ciphertext.includes(photo.photo));assert.deepEqual(await L.openPhoto(sealed,key),photo);let wrong=await L.vaultKey('incorrect-passphrase',salt);await assert.rejects(L.openPhoto(sealed,wrong));
  console.log('PASS: routine personalization, rest days, date filters, wallpaper privacy, AES-GCM photo encryption and wrong-passphrase rejection');
 })().catch(e=>{console.error(e);process.exit(1)})
+// Formula only; no distance recommendation based on body weight.
+assert.deepEqual(L.runMath(6,36,1.5),{pace:6,loops:4});
+assert.equal(L.runMath(0,36,1.5).pace,null);
+require('./public/personal-touch.js');
+assert.equal(globalThis.EarnLoopPersonal.prompts.length,7);
+assert.equal(globalThis.EarnLoopPersonal.moodMessages.length,5);

@@ -10,10 +10,18 @@ const excelPrices=[300,350,450,350,400,400,300,500];
 const excelId=i=>19+i;
 const baseId=i=>i>=19?i-19:i>=10?apps[i-10]:i;
 for(let i=0;i<8;i++)products.push([products[i][0]+' — Basic Excel',excelPrices[i]]);
+const bundles={8:apps,27:[3,6,9],28:[0,2,4,7],29:[1,5]};
+const storage={30:100,31:250,32:500};
+products.push(['Lifestyle & Wellness Bundle',1599],['Business & Money Bundle',2699],['Career & Creator Bundle',1199],['Photo Library +100',199],['Photo Library +250',399],['Photo Library +500',749]);
+const photoBase=100;
+const covering=i=>Object.entries(bundles).filter(([k,v])=>v.includes(i)).map(([k])=>Number(k));
+const placeholders=a=>a.map(()=>'?').join(',');
+const storageLimit=async(db,user)=>{let rows=(await db.prepare("SELECT DISTINCT product FROM orders WHERE user_id=? AND product IN (30,31,32) AND status='approved' AND NOT EXISTS(SELECT 1 FROM license_revocations WHERE order_id=orders.id)").bind(user.id).all()).results;return photoBase+rows.reduce((n,x)=>n+(storage[x.product]||0),0)};
+
 const USD_RATE=64.249; // Fixed catalog reference, BSP 2026-12-29. Not a live FX quote.
 const usdCents=price=>Math.round(price*100/USD_RATE);
 const isLegacyBasic=i=>i>=10&&i<19;
-const tierFor=async(db,user,i)=>{let rows=(await db.prepare("SELECT product FROM orders WHERE user_id=? AND product IN (?,8,?) AND status='approved' AND NOT EXISTS(SELECT 1 FROM license_revocations WHERE order_id=orders.id)").bind(user.id,i,basicId(i)).all()).results;return rows.some(o=>o.product===i||o.product===8)?'premium':rows.length?'basic':null};
+const tierFor=async(db,user,i)=>{let premium=[i,...covering(i)],eligible=[...premium,basicId(i)];let rows=(await db.prepare("SELECT product FROM orders WHERE user_id=? AND product IN ("+placeholders(eligible)+") AND status='approved' AND NOT EXISTS(SELECT 1 FROM license_revocations WHERE order_id=orders.id)").bind(user.id,...eligible).all()).results;return rows.some(o=>premium.includes(o.product))?'premium':rows.length?'basic':null};
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)));const enc=new TextEncoder();
 async function hash(p,s){let k=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(s),iterations:100000,hash:'SHA-256'},k,256))}
 // Live financial data is isolated from every prior test order, credit and payout.
@@ -21,7 +29,7 @@ const financeTables=/\b(orders|manual_payments|withdrawals|payment_settings|with
 function financeDB(db,live){return live?{prepare:sql=>db.prepare(sql.replace(financeTables,name=>'live_'+name)),batch:statements=>db.batch(statements)}:db}
 const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'Cache-Control':'no-store',...headers}});
 export default {async fetch(r,e){try{let u=new URL(r.url),p=u.pathname;if(!p.startsWith('/api/'))return e.ASSETS.fetch(r);if(r.method==='POST'&&r.headers.get('Origin')!==u.origin)return json({error:'Invalid origin'},403);if(r.method==='POST'&&Number(r.headers.get('Content-Length')||0)>500000)return json({error:'Request too large'},413);let live=e.PAYMENT_MODE==='live',b=r.method==='POST'?await r.json():{},db=financeDB(e.DB,live);if(p==='/api/payment-mode'&&r.method==='GET')return json({testMode:!live});let token=(r.headers.get('Cookie')||'').match(/(?:^|; )session=([a-f0-9]+)/)?.[1];let user=token?await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id WHERE token=? AND expires>?').bind(token,Date.now()).first():null;let adminEmail=String(e.ADMIN_EMAIL||'').trim().toLowerCase();let admin=!!(user&&adminEmail&&user.email===adminEmail);
-if(p==='/api/products')return json(products.map(([name,price],id)=>({name,price,usdCents:usdCents(price),usdRate:USD_RATE,id,app:baseId(id),tier:id===8?'bundle':id>=19?'excel':id>=10?'legacy-basic':'premium'})).filter(p=>p.tier!=='legacy-basic'));
+if(p==='/api/products')return json(products.map(([name,price],id)=>({name,price,usdCents:usdCents(price),usdRate:USD_RATE,id,app:id>=27||id===8?null:baseId(id),tier:bundles[id]?'bundle':storage[id]?'storage':id>=19?'excel':id>=10?'legacy-basic':'premium',includes:bundles[id]||undefined,extraPhotos:storage[id]||undefined})).filter(p=>p.tier!=='legacy-basic'));
 if(p==='/api/register'&&r.method==='POST'){let email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||pw.length<12||pw.length>128)return json({error:'Valid email and 12–128 character password required'},400);if(email===adminEmail&&(!e.ADMIN_SETUP_KEY||b.setup!==e.ADMIN_SETUP_KEY))return json({error:'Owner setup key required'},403);let duplicate=await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first();if(duplicate)return json({error:'Email already registered. Please sign in.'},409);let ref=b.ref?await db.prepare('SELECT id FROM users WHERE code=?').bind(String(b.ref).toUpperCase()).first():null;if(b.ref&&!ref)return json({error:'Unknown referral'},400);let id=crypto.randomUUID(),salt=random();await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(id,email,await hash(pw,salt),salt,'EARN-'+random().slice(0,16).toUpperCase(),ref?.id||null).run();return json({ok:true});}
 if(p==='/api/login'&&r.method==='POST'){let a=await db.prepare('SELECT * FROM users WHERE email=?').bind(String(b.email||'').toLowerCase()).first();if(!a||await hash(String(b.password||''),a.salt)!==a.password)return json({error:'Invalid credentials'},401);let t=random();const expiry=Date.now()+86400000;await db.batch([db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(t,a.id,expiry),db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>? AND (expires<=? OR token NOT IN (SELECT token FROM sessions WHERE user_id=? AND token<>? AND expires>? ORDER BY expires DESC,token DESC LIMIT 1))').bind(a.id,t,Date.now(),a.id,t,Date.now())]);return json({ok:true},200,{'Set-Cookie':`session=${t}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=86400`});}
 if(p==='/api/assistant/status'&&r.method==='GET'){
@@ -103,11 +111,13 @@ if(p==='/api/order'&&r.method==='POST'){
  if(b.confirmed!==true)return json({error:'Confirm you sent the exact amount to the displayed receiving account.'},400);
 }
 if(proof&&(proof.length>350000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof)))return json({error:'Optional PNG/JPEG/WebP payment proof must be under 250 KB'},400);
- let id=crypto.randomUUID(),amount=products[i][1]*100,blockedPremium=i>=19?baseId(i):i,blockedLegacy=i>=19?basicId(baseId(i)):i;
+ if(storage[i]&&await tierFor(db,user,6)!=='premium')return json({error:'An approved Wellness Premium purchase or bundle is required for storage upgrades.'},403);
+ let id=crypto.randomUUID(),amount=products[i][1]*100;
+ let blocked=storage[i]?[i]:bundles[i]?(i===8?[8]:[i,8]):i>=19?[i,baseId(i),basicId(baseId(i)),...covering(baseId(i))]:[i,...covering(i)];
  const currency=method==='PayPal USD'?'USD':'PHP',checkoutAmount=currency==='USD'?usdCents(products[i][1]):amount;
  if(currency==='USD'&&b.expectedAmount!==checkoutAmount)return json({error:'USD price mismatch. Reopen checkout to confirm the exact price.'},400);
  let result=await db.batch([
- db.prepare("INSERT INTO orders(id,user_id,product,amount,referrer,commission) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM orders WHERE user_id=? AND status IN ('pending','approved') AND (product IN (?,8,?,?)))").bind(id,user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0,user.id,i,blockedPremium,blockedLegacy),
+ db.prepare("INSERT INTO orders(id,user_id,product,amount,referrer,commission) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM orders WHERE user_id=? AND status IN ('pending','approved') AND product IN ("+placeholders(blocked)+"))").bind(id,user.id,i,amount,user.referrer,user.referrer?Math.round(amount*.2):0,user.id,...blocked),
  db.prepare('INSERT INTO manual_payments(order_id,method,reference,proof,created) SELECT id,?,?,?,? FROM orders WHERE id=?').bind(method,reference,proof,Date.now(),id),
  db.prepare('INSERT INTO order_payment_currency(order_id,currency,checkout_amount,reference_rate) SELECT id,?,?,? FROM orders WHERE id=?').bind(currency,checkoutAmount,currency==='USD'?USD_RATE:1,id)]);
  if(!changes(result[0]))return json({error:'Already purchased or requested'},409);
@@ -116,7 +126,7 @@ if(proof&&(proof.length>350000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9
 if(p==='/api/download'&&r.method==='GET'){
  let i=Number(u.searchParams.get('id'));
  if(!Number.isInteger(i)||i<0||i>=workbooks.length)return json({error:'Invalid workbook'},400);
- let order=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN (?,8,?,?) AND status='approved' AND NOT EXISTS(SELECT 1 FROM license_revocations WHERE order_id=orders.id) ORDER BY CASE WHEN product=? THEN 0 WHEN product=8 THEN 1 WHEN product=? THEN 2 ELSE 3 END,id LIMIT 1").bind(user.id,i,basicId(i),excelId(i),i,excelId(i)).first();
+ let eligible=[i,...covering(i),basicId(i),excelId(i)];let order=await db.prepare("SELECT id FROM orders WHERE user_id=? AND product IN ("+placeholders(eligible)+") AND status='approved' AND NOT EXISTS(SELECT 1 FROM license_revocations WHERE order_id=orders.id) ORDER BY CASE WHEN product=? THEN 0 WHEN product=8 THEN 1 WHEN product=? THEN 2 ELSE 3 END,id LIMIT 1").bind(user.id,...eligible,i,excelId(i)).first();
  if(!order)return json({error:'Purchase approval required or access suspended'},403);
  const candidate='EL-'+random().slice(0,16).toUpperCase();
  await db.prepare('INSERT INTO workbook_licenses(license_id,order_id,product,created) VALUES(?,?,?,?) ON CONFLICT(order_id,product) DO NOTHING').bind(candidate,order.id,i,Date.now()).run();
@@ -184,26 +194,33 @@ if(p==='/api/payout'&&admin&&r.method==='POST'){
 // Wellness progress images: client-encrypted, premium-only, scoped to the signed-in account and mode.
 if(p==='/api/wellness/photos'){
  if(await tierFor(db,user,6)!=='premium')return json({error:'Premium Wellness purchase required'},403);
- const mode=live?'live':'test';
+ const mode=live?'live':'test',limit=await storageLimit(db,user);
  if(r.method==='GET'){
-  let rows=(await db.prepare('SELECT id,created,salt,iv,ciphertext FROM wellness_photos WHERE user_id=? AND mode=? ORDER BY created,id').bind(user.id,mode).all()).results;
-  return json({photos:rows});
+  let photoId=u.searchParams.get('id');
+  if(photoId){let row=await db.prepare('SELECT id,created,salt,iv,ciphertext FROM wellness_photos WHERE user_id=? AND mode=? AND id=?').bind(user.id,mode,photoId).first();return row?json({photo:row}):json({error:'Photo not found'},404)}
+  // New client lists encrypted date metadata. Legacy photos include their old envelopes, at most the V21 quota.
+  let rows=(await db.prepare("SELECT p.id,p.created,p.salt,m.iv AS meta_iv,m.ciphertext AS meta_ciphertext,CASE WHEN m.id IS NULL THEN p.iv ELSE NULL END AS iv,CASE WHEN m.id IS NULL THEN p.ciphertext ELSE NULL END AS ciphertext FROM wellness_photos p LEFT JOIN wellness_photo_meta m ON p.user_id=m.user_id AND p.mode=m.mode AND p.id=m.id WHERE p.user_id=? AND p.mode=? ORDER BY p.created,p.id").bind(user.id,mode).all()).results;
+  if(u.searchParams.get('list')!=='1'&&rows.some(x=>x.meta_ciphertext))return json({error:'Refresh the app to use the upgraded photo library'},409);
+  return json({photos:rows,limit,used:rows.length});
  }
  if(r.method==='POST'){
   if(b.action==='delete'){
    if(typeof b.id!=='string'||!/^[-a-f0-9]{36}$/.test(b.id))return json({error:'Invalid photo ID'},400);
-   let result=await db.prepare('DELETE FROM wellness_photos WHERE user_id=? AND mode=? AND id=?').bind(user.id,mode,b.id).run();
-   return changes(result)?json({ok:true}):json({error:'Photo not found'},404);
+   let result=await db.batch([db.prepare('DELETE FROM wellness_photos WHERE user_id=? AND mode=? AND id=?').bind(user.id,mode,b.id),db.prepare('DELETE FROM wellness_photo_meta WHERE user_id=? AND mode=? AND id=?').bind(user.id,mode,b.id)]);
+   return changes(result[0])?json({ok:true}):json({error:'Photo not found'},404);
   }
-  if(b.action!=='add'||typeof b.salt!=='string'||!(/^[A-Za-z0-9+/=]{24}$/).test(b.salt)||typeof b.iv!=='string'||!(/^[A-Za-z0-9+/=]{16}$/).test(b.iv)||typeof b.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24,140000}$/).test(b.ciphertext))return json({error:'Encrypted photo envelope required (up to 140 KB)'},400);
+  if(b.action!=='add'||typeof b.salt!=='string'||!(/^[A-Za-z0-9+/=]{24}$/).test(b.salt)||typeof b.iv!=='string'||!(/^[A-Za-z0-9+/=]{16}$/).test(b.iv)||typeof b.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24,140000}$/).test(b.ciphertext)||typeof b.meta_iv!=='string'||!(/^[A-Za-z0-9+/=]{16}$/).test(b.meta_iv)||b.iv===b.meta_iv||typeof b.meta_ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24,512}$/).test(b.meta_ciphertext))return json({error:'Encrypted photo and date metadata required. Refresh the app.'},400);
   const id=crypto.randomUUID(),created=Date.now();
-  let result=await db.prepare('INSERT INTO wellness_photos(user_id,mode,id,created,salt,iv,ciphertext) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM wellness_photos WHERE user_id=? AND mode=?)<24').bind(user.id,mode,id,created,b.salt,b.iv,b.ciphertext,user.id,mode).run();
-  return changes(result)?json({ok:true,id,created}):json({error:'Photo vault is full (24 photos). Delete an older image first.'},409);
+  let result=await db.batch([
+   db.prepare('INSERT INTO wellness_photos(user_id,mode,id,created,salt,iv,ciphertext) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM wellness_photos WHERE user_id=? AND mode=?)<?').bind(user.id,mode,id,created,b.salt,b.iv,b.ciphertext,user.id,mode,limit),
+   db.prepare('INSERT INTO wellness_photo_meta(user_id,mode,id,iv,ciphertext) SELECT user_id,mode,id,?,? FROM wellness_photos WHERE user_id=? AND mode=? AND id=?').bind(b.meta_iv,b.meta_ciphertext,user.id,mode,id)
+  ]);
+  return changes(result[0])?json({ok:true,id,created,limit}):json({error:'Photo library is full. Purchase approved storage or delete an older photo.'},409);
  }
  return json({error:'Method not allowed'},405);
 }
 if(p==='/api/workspace/access'&&r.method==='GET'){let i=Number(u.searchParams.get('id'));if(!apps.includes(i))return json({error:'Invalid app'},400);return await tierFor(db,user,i)?json({ok:true}):json({error:'Access suspended or purchase not approved'},403);}
-if(p==='/api/workspace'){let i=Number(r.method==='POST'?b.product:u.searchParams.get('id'));if(!Number.isInteger(i)||i<0||(i>7&&i!==9))return json({error:'Invalid app'},400);let access=await tierFor(db,user,i);if(!access)return json({error:'Purchase approval required'},403);if(r.method==='POST'){if(i===9){const v=b.data;if(!v||v.vault!==1||Object.keys(v).sort().join(',')!=='ciphertext,iv,salt,vault'||typeof v.salt!=='string'||typeof v.iv!=='string'||typeof v.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24}$/.test(v.salt))||!(/^[A-Za-z0-9+/=]{16}$/.test(v.iv))||!(/^[A-Za-z0-9+/=]{24,100000}$/.test(v.ciphertext)))return json({error:'Journal requires an encrypted vault envelope'},400);}if(i!==9&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)))return json({error:'Invalid workspace data'},400);
+if(p==='/api/workspace'){let i=Number(r.method==='POST'?b.product:u.searchParams.get('id'));if(!Number.isInteger(i)||i<0||(i>7&&i!==9))return json({error:'Invalid app'},400);let access=await tierFor(db,user,i);if(!access)return json({error:'Purchase approval required'},403);if(r.method==='POST'){if(i===9){const v=b.data;if(!v||v.vault!==1||Object.keys(v).sort().join(',')!=='ciphertext,iv,salt,vault'||typeof v.salt!=='string'||typeof v.iv!=='string'||typeof v.ciphertext!=='string'||!(/^[A-Za-z0-9+/=]{24}$/.test(v.salt))||!(/^[A-Za-z0-9+/=]{16}$/.test(v.iv))||!(/^[A-Za-z0-9+/=]{24,349800}$/.test(v.ciphertext)))return json({error:'Journal requires an encrypted vault envelope'},400);}if(i!==9&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)))return json({error:'Invalid workspace data'},400);
 if(i!==9&&access==='basic'){b.data.style='plain';delete b.data.theme;}
-let data=JSON.stringify(b.data);if(!data||data.length>100000)return json({error:'Workspace too large'},400);await db.prepare('INSERT INTO workspaces VALUES(?,?,?) ON CONFLICT(user_id,product) DO UPDATE SET data=excluded.data').bind(user.id,i,data).run();return json({ok:true},200,{"X-EarnLoop-Tier":access});}let row=await db.prepare('SELECT data FROM workspaces WHERE user_id=? AND product=?').bind(user.id,i).first();let data=row?JSON.parse(row.data):null;if(i!==9&&access==='basic'&&data){data.style='plain';delete data.theme;}return json(data,200,{"X-EarnLoop-Tier":access});}
+let data=JSON.stringify(b.data);if(!data||data.length>350000)return json({error:'Workspace storage limit reached; export or remove older records'},400);await db.prepare('INSERT INTO workspaces VALUES(?,?,?) ON CONFLICT(user_id,product) DO UPDATE SET data=excluded.data').bind(user.id,i,data).run();return json({ok:true},200,{"X-EarnLoop-Tier":access});}let row=await db.prepare('SELECT data FROM workspaces WHERE user_id=? AND product=?').bind(user.id,i).first();let data=row?JSON.parse(row.data):null;if(i!==9&&access==='basic'&&data){data.style='plain';delete data.theme;}return json(data,200,{"X-EarnLoop-Tier":access});}
 return json({error:'Not found'},404);}catch(err){console.error('EarnLoop request failed',String(err));let message=String(err);if(/no such table/i.test(message))return json({error:'Database tables missing. Owner must run schema.sql in D1.'},503);if(/unique constraint/i.test(message))return json({error:'Account or record already exists. Try signing in.'},409);return json({error:'Server setup error. Owner should check Worker logs and D1 binding.'},500)}}};
