@@ -104,3 +104,13 @@ body{margin:0;background:#e7ebe4;font:14px system-ui,sans-serif;padding:clamp(8p
 #elStudio[data-style="retro"]{--bg:#fff0d8;--paper:#fff9eb;--ink:#553a27;--sub:#816548;--accent:#aa573c;--soft:#f4d6b3;--line:#ecd9bf;--hero:#e5bc86;--second:#9eaa71;--shape:#f3c46e}
 #elStudio[data-style="luxury"]{--bg:#17191e;--paper:#282a30;--ink:#f4e5bf;--sub:#c7bc9e;--accent:#87703d;--soft:#403a2c;--line:#494847;--hero:#5a5035;--second:#c5ad77;--shape:#d8bd7f}
 #elStudio[data-style="luxury"] .positive{color:#a1d8b3}#elStudio[data-style="luxury"] .negative{color:#ffb2b2}
+
+/* Basic: the same tools and records with clean, understated styling. */
+#elStudio .tier-label{font-size:12px;font-weight:700;white-space:nowrap}
+#elStudio[data-tier="basic"]{--bg:#f4f5f6;--paper:#fff;--ink:#24292f;--sub:#626975;--accent:#394550;--soft:#eceff1;--line:#dce0e4;--hero:#f7f8f9;--second:#b7c0c8;--shape:#d0d5d9}
+#elStudio[data-tier="basic"] .hero{background:var(--paper);border:1px solid var(--line);border-radius:8px;min-height:95px}
+#elStudio[data-tier="basic"] .hero h1{font-family:system-ui,sans-serif;font-size:clamp(22px,4vw,32px);font-weight:650}
+#elStudio[data-tier="basic"] .art{display:none}
+#elStudio[data-tier="basic"] .panel,#elStudio[data-tier="basic"] .metric,#elStudio[data-tier="basic"] .journal{border-radius:8px;box-shadow:none}
+#elStudio[data-tier="basic"] .metric.heroMetric{background:var(--paper);color:var(--ink);border-color:var(--line)}
+#elStudio[data-tier="basic"] .metric.heroMetric .label,#elStudio[data-tier="basic"] .metric.heroMetric .caption{color:var(--sub)}
