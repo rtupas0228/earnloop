@@ -16,3 +16,4 @@ binding = "AI"
 
 [vars]
 AI_ENABLED = "true"
+PAYMENT_MODE = "live"
